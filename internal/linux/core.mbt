@@ -116,15 +116,33 @@ async fn stack_frames(
 async fn read_core(input : CoreInput) -> @model.Dump {
   let header = read_header(input.read(0UL, 64UL))
   guard header.kind == 4 else { raise InvalidCore("expected an ELF core") }
+  let program_count = if header.program_count == ExtendedProgramCount {
+    guard header.section_offset >= 64UL && header.section_entry_size == 64 else {
+      raise InvalidCore(
+        "missing section zero for extended program-header count",
+      )
+    }
+    // Linux stores the actual count in section zero's sh_info when e_phnum is PN_XNUM.
+    let section = input.read(header.section_offset, 64UL)
+    let count = section.unsafe_read_uint32_le(44)
+    guard section.unsafe_read_uint32_le(4) == 0U &&
+      count >= 0xffffU &&
+      count <= 0x7fff_ffffU / 56U else {
+      raise InvalidCore("invalid extended program-header count")
+    }
+    count.reinterpret_as_int()
+  } else {
+    header.program_count
+  }
   let records = input.read(
     header.program_offset,
-    header.program_count.to_uint64() * 56UL,
+    program_count.to_uint64() * 56UL,
   )
   let segments = []
   let mut registers = None
   let mut signal = None
   let mut files = None
-  for segment in decode_segments(records, header.program_count) {
+  for segment in decode_segments(records, program_count) {
     if segment.kind == 1 && segment.memory_size > 0 {
       guard segment.file_size <= segment.memory_size &&
         segment.memory_size <= MaxU64 - segment.address else {

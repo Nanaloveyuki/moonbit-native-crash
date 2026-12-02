@@ -10,11 +10,15 @@ pub suberror LinuxError {
 const MaxU64 : UInt64 = 0xffff_ffff_ffff_ffffUL
 
 ///|
+const ExtendedProgramCount : Int32 = 0xffff
+
+///|
 priv struct ElfHeader {
   kind : UInt16
   program_offset : UInt64
   program_count : Int32
   section_offset : UInt64
+  section_entry_size : Int32
   section_count : Int32
   section_names : Int32
 }
@@ -62,19 +66,18 @@ fn read_header(data : BytesView) -> ElfHeader raise LinuxError {
     raise InvalidElf("expected little-endian ELF64 for x86-64")
   }
   let program_count = header.unsafe_read_uint16_le(56).to_int()
+  let section_entry_size = header.unsafe_read_uint16_le(58).to_int()
   let section_count = header.unsafe_read_uint16_le(60).to_int()
   guard (program_count == 0 || header.unsafe_read_uint16_le(54) == 56) &&
-    (section_count == 0 || header.unsafe_read_uint16_le(58) == 64) else {
+    (section_count == 0 || section_entry_size == 64) else {
     raise InvalidElf("invalid ELF table entry size")
-  }
-  guard program_count != 0xffff else {
-    raise InvalidElf("extended program-header counts are unsupported")
   }
   {
     kind: header.unsafe_read_uint16_le(16),
     program_offset: header.unsafe_read_uint64_le(32),
     program_count,
     section_offset: header.unsafe_read_uint64_le(40),
+    section_entry_size,
     section_count,
     section_names: header.unsafe_read_uint16_le(62).to_int(),
   }
@@ -85,6 +88,9 @@ fn read_image_header(data : BytesView) -> ElfHeader raise LinuxError {
   let header = read_header(data)
   guard header.kind == 2 || header.kind == 3 else {
     raise InvalidElf("expected ELF executable or shared object")
+  }
+  guard header.program_count != ExtendedProgramCount else {
+    raise InvalidElf("extended image program-header counts are unsupported")
   }
   header
 }
