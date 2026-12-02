@@ -13,4 +13,5 @@ import {
 
 import {
   "moonbitlang/async",
+  "moonbitlang/core/quickcheck" @qc,
 } for "wbtest"
