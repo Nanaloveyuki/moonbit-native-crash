@@ -103,11 +103,16 @@ pub async fn pack(directory : String, pairs : ArrayView[SymbolPair]) -> Bundle {
 ///|
 /// Load the manifest. Artifact checks run on demand during analysis or through `verify`.
 pub async fn Bundle::open(directory : String) -> Bundle {
-  let content = @fs.read_file("\{directory}/manifest.json").text()
-  let document : ManifestDocument = @json.from_json(
-    @json.parse(content, reject_duplicate_keys=true),
-  ) catch {
-    error => raise InvalidManifest(error.to_string())
+  let path = "\{directory}/manifest.json"
+  let document : ManifestDocument = try {
+    guard @fs.kind(path) is Regular else {
+      raise InvalidManifest("manifest.json must be a regular file")
+    }
+    let content = @utf8.decode(read_bytes(path))
+    @json.from_json(@json.parse(content, reject_duplicate_keys=true))
+  } catch {
+    InvalidManifest(_) as error => raise error
+    error => raise InvalidManifest("manifest.json: \{error}")
   }
   let manifest : Manifest = {
     schema: document.schema,
