@@ -105,7 +105,7 @@ pub fn symbolize(
     return { function: None, file: None, line: None, }
   }
   let msf = @pdb.parse_msf(symbols, @pdb.MsfLimits::default())
-  let dbi = msf.dbi(@pdb.DbiLimits::default())
+  let dbi = parse_symbol_dbi(msf)
   guard dbi.header().machine_type() == 0x8664 else {
     return { function: None, file: None, line: None, }
   }
@@ -123,13 +123,7 @@ pub fn symbolize(
   let mut function = None
   let mut source = None
   for index, _ in owners {
-    let debug = msf.module_debug_stream(
-      dbi,
-      index,
-      @pdb.SymbolLimits::default(),
-    ) catch {
-      _ => continue
-    }
+    let debug = read_module_debug(msf, dbi, index) catch { _ => continue }
     if function is None {
       function = find_procedure(debug.symbols(), segment, offset)
     }
