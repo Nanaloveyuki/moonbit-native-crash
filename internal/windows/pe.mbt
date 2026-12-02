@@ -22,12 +22,18 @@ fn parse_x64_image(data : Bytes) -> @pdb.PeImage raise {
 fn pe_file_range(
   data : Bytes,
   pe : @pdb.PeImage,
+  headers_size : UInt32,
   rva : UInt32,
   size : UInt32,
 ) -> Int32? {
+  guard rva != 0U else { return None }
+  let mut headers_end = headers_size
   for index in 0..<pe.section_count().to_int() {
     guard pe.section_at(index) is Some(section) else { continue }
     let base = section.virtual_address()
+    if base < headers_end {
+      headers_end = base
+    }
     let raw_size = section.raw_size()
     if rva >= base && size <= raw_size && rva - base <= raw_size - size {
       let raw = section.raw_pointer().to_uint64() + (rva - base).to_uint64()
@@ -36,7 +42,13 @@ fn pe_file_range(
       }
     }
   }
-  None
+  // The mapped headers use the same offsets in memory and on disk.
+  let end = rva.to_uint64() + size.to_uint64()
+  if end <= headers_end.to_uint64() && end <= data.length().to_uint64() {
+    Some(rva.reinterpret_as_int())
+  } else {
+    None
+  }
 }
 
 ///|
@@ -66,11 +78,12 @@ pub fn image_identity(data : Bytes) -> String raise {
   guard optional_size >= 168 && data.unsafe_read_uint32_le(optional + 108) > 6U else {
     raise InvalidImage("missing PE debug directory")
   }
+  let headers_size = data.unsafe_read_uint32_le(optional + 60)
   let rva = data.unsafe_read_uint32_le(debug_directory)
   let size = data.unsafe_read_uint32_le(debug_directory + 4)
   guard size != 0U &&
     size % 28U == 0U &&
-    pe_file_range(data, pe, rva, size) is Some(directory) else {
+    pe_file_range(data, pe, headers_size, rva, size) is Some(directory) else {
     raise InvalidImage("invalid or absent PE debug directory")
   }
   let mut identity = None
@@ -83,7 +96,7 @@ pub fn image_identity(data : Bytes) -> String raise {
     let pointer = data.unsafe_read_uint32_le(entry + 24).to_uint64()
     let raw = if pointer == 0UL {
       let payload_rva = data.unsafe_read_uint32_le(entry + 20)
-      pe_file_range(data, pe, payload_rva, length)
+      pe_file_range(data, pe, headers_size, payload_rva, length)
     } else if pointer + length.to_uint64() <= data.length().to_uint64() {
       Some(pointer.to_int())
     } else {
