@@ -3,3 +3,7 @@ import {
   "LC6543/moonpdb" @pdb,
   "aicongli-829/moondump" @dump,
 }
+
+import {
+  "moonbitlang/core/quickcheck" @qc,
+} for "wbtest"
