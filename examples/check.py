@@ -81,7 +81,7 @@ def check_locations(report, target):
         assert function_start <= fault["line"] <= function_end, fault
 
 
-def check_fixture(directory):
+def check_fixture(directory, released_bundles, require_alternate):
     windows = (directory / "crash.dmp").is_file()
     target, dump_name, symbol_name = (
         ("windows", "crash.dmp", "app.pdb") if windows else ("linux", "crash.core", "app.debug")
@@ -90,6 +90,8 @@ def check_fixture(directory):
     symbols = directory / symbol_name
     dump = directory / dump_name
     alternate = directory / "alternate" / symbol_name
+    if require_alternate and not alternate.is_file():
+        raise FileNotFoundError(f"Alternate build symbols are required: {alternate}")
 
     with TemporaryDirectory(prefix="native-crash-check-") as scratch:
         bundle = Path(scratch) / "bundle"
@@ -98,6 +100,9 @@ def check_fixture(directory):
         report = analyze(bundle, dump, target, "resolved")
         check_locations(report, target)
         fault = report["frames"][0]
+        if target in released_bundles:
+            released = analyze(released_bundles[target], dump, target, "resolved")
+            assert released["frames"][0] == fault, released["frames"][0]
         moonbit_lines = [
             f"{frame['file']}:{frame['line']}"
             for frame in report["frames"]
@@ -106,25 +111,50 @@ def check_fixture(directory):
         print(f"{directory.name}: {fault['function']} at {fault['file']}:{fault['line']}")
         if moonbit_lines:
             print("MoonBit call sites " + ", ".join(moonbit_lines))
+
+        manifest_path = bundle / "manifest.json"
+        original_manifest = manifest_path.read_text(encoding="utf-8")
+        manifest = json.loads(original_manifest)
+        entry = manifest["entries"][0]
+        digest = entry["symbols_sha256"]
+        entry["symbols_sha256"] = ("0" if digest[0] != "0" else "1") + digest[1:]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        analyze(bundle, dump, target, "integrity_mismatch")
+        assert diagnostics("verify", bundle, check=False).returncode != 0
+        manifest_path.write_text(original_manifest, encoding="utf-8")
+
+        packaged = bundle / entry["symbols"]
         if alternate.is_file():
             rejected = diagnostics("pack", Path(scratch) / "mismatched", image, alternate, check=False)
             assert rejected.returncode != 0, rejected
-            manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-            packaged = bundle / manifest["entries"][0]["symbols"]
             shutil.copyfile(alternate, packaged)
             analyze(bundle, dump, target, "identity_mismatch")
             assert diagnostics("verify", bundle, check=False).returncode != 0
-            packaged.unlink()
-            analyze(bundle, dump, target, "missing_symbols")
-            assert diagnostics("verify", bundle, check=False).returncode != 0
-            print("Rejected the other build and reported missing symbols with module and address.")
+            print("Rejected the alternate build's symbols.")
+        packaged.unlink()
+        analyze(bundle, dump, target, "missing_symbols")
+        assert diagnostics("verify", bundle, check=False).returncode != 0
+        print("Rejected the modified checksum and reported missing symbols with module and address.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixtures", nargs="+", type=Path)
-    for fixture in parser.parse_args().fixtures:
-        check_fixture(fixture.resolve())
+    parser.add_argument("--linux-bundle", type=Path, help="also analyze Linux fixtures with this prebuilt bundle")
+    parser.add_argument("--windows-bundle", type=Path, help="also analyze Windows fixtures with this prebuilt bundle")
+    parser.add_argument("--require-alternate", action="append", default=[], type=Path, metavar="FIXTURE", help="require alternate symbols for this fixture")
+    args = parser.parse_args()
+    released = {
+        platform: bundle.resolve()
+        for platform, bundle in [("linux", args.linux_bundle), ("windows", args.windows_bundle)]
+        if bundle is not None
+    }
+    fixtures = [fixture.resolve() for fixture in args.fixtures]
+    required = {fixture.resolve() for fixture in args.require_alternate}
+    if not required.issubset(fixtures):
+        parser.error("--require-alternate must name a positional fixture")
+    for fixture in fixtures:
+        check_fixture(fixture, released, fixture in required)
 
 
 if __name__ == "__main__":

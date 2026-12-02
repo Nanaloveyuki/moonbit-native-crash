@@ -90,5 +90,11 @@ jobs:
         run: |
           moon run cmd --target native -- verify fixtures/symbols-linux
           moon run cmd --target native -- verify fixtures/symbols-windows
-      - name: Match, resolve, and reject mismatched builds
-        run: python examples/check.py fixtures/fixtures-linux/standalone fixtures/fixtures-windows/standalone fixtures/fixtures-linux/orbit
+      - name: Analyze uploaded bundles and reject altered artifacts
+        run: >-
+          python examples/check.py
+          --linux-bundle fixtures/symbols-linux
+          --windows-bundle fixtures/symbols-windows
+          --require-alternate fixtures/fixtures-linux/standalone
+          --require-alternate fixtures/fixtures-windows/standalone
+          fixtures/fixtures-linux/standalone fixtures/fixtures-windows/standalone fixtures/fixtures-linux/orbit
