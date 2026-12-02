@@ -94,9 +94,8 @@ async fn read_mapped_image(
     ) catch {
       _ => continue
     }
-    if find_build_id(notes) is Some(id) {
-      build_id = Some(id)
-      break
+    build_id = merge_build_id(notes, build_id) catch {
+      _ => return { base, link_base, segments, build_id: None, }
     }
   }
   { base, link_base, segments, build_id, }

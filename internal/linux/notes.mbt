@@ -28,16 +28,24 @@ fn read_notes(data : BytesView) -> Array[ElfNote] raise LinuxError {
 }
 
 ///|
-fn find_build_id(notes : Array[ElfNote]) -> String? {
+fn merge_build_id(
+  notes : Array[ElfNote],
+  previous : String?,
+) -> String? raise LinuxError {
+  let mut build_id = previous
   for note in notes {
     if note.kind == 3 &&
       note.name.equal_to_bytes(b"GNU\x00") &&
       note.desc.length() > 0 &&
       note.desc.length() <= 64 {
-      return Some(@elf.format_build_id(note.desc.to_owned()))
+      let candidate = @elf.format_build_id(note.desc.to_owned())
+      if build_id is Some(id) && id != candidate {
+        raise InvalidElf("conflicting GNU Build IDs")
+      }
+      build_id = Some(candidate)
     }
   }
-  None
+  build_id
 }
 
 ///|
@@ -45,21 +53,21 @@ fn read_file_build_id(
   data : BytesView,
   header : ElfHeader,
 ) -> String raise LinuxError {
+  let mut build_id = None
   for section in read_sections(data, header) {
-    if section.kind == 7 {
+    if section.kind == 7 && section.size > 0 {
       let bytes = region(data, section.offset, section.size)
-      if find_build_id(read_notes(bytes)) is Some(id) {
-        return id
-      }
+      build_id = merge_build_id(read_notes(bytes), build_id)
     }
   }
   for segment in read_segments(data, header) {
-    if segment.kind == 4 {
+    if segment.kind == 4 && segment.file_size > 0 {
       let bytes = region(data, segment.offset, segment.file_size)
-      if find_build_id(read_notes(bytes)) is Some(id) {
-        return id
-      }
+      build_id = merge_build_id(read_notes(bytes), build_id)
     }
+  }
+  if build_id is Some(id) {
+    return id
   }
   raise InvalidElf("GNU Build ID is missing")
 }
