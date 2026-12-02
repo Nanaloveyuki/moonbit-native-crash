@@ -99,7 +99,12 @@ fn read_segments(
     header.program_offset,
     header.program_count.to_uint64() * 56,
   )
-  Array::makei(header.program_count, i => {
+  decode_segments(table, header.program_count)
+}
+
+///|
+fn decode_segments(table : BytesView, count : Int32) -> Array[Segment] {
+  Array::makei(count, i => {
     let offset = i * 56
     {
       kind: table.unsafe_read_uint32_le(offset),

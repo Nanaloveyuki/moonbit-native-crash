@@ -15,7 +15,17 @@ pub struct Bundle {
 
 ///|
 async fn read_bytes(path : String) -> Bytes {
-  let content : &@io.Data = @fs.read_file(path)
+  let file = @fs.open(path, mode=ReadOnly)
+  defer file.close()
+  read_sized_file(file, file.size())
+}
+
+///|
+async fn read_sized_file(file : @fs.File, size : Int64) -> Bytes {
+  guard size >= 0L && size <= 0x7fff_ffffL else {
+    raise InvalidInput("file exceeds the size limit for in-memory reads")
+  }
+  let content : &@io.Data = file.read_all()
   content.binary()
 }
 

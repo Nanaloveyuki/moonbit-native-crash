@@ -57,17 +57,26 @@ fn page_start(address : UInt64) -> UInt64 {
 }
 
 ///|
-fn read_mapped_image(
-  data : BytesView,
+async fn read_mapped_image(
+  input : CoreInput,
   core_segments : Array[Segment],
   mapping : Mapping,
-) -> MappedImage raise LinuxError {
+) -> MappedImage {
   let base = mapping.range.start
   guard memory_segment(core_segments, base) is Some(load) else {
     raise InvalidCore("missing image headers")
   }
-  let embedded = memory_bytes(data, load, base)
-  let segments = read_segments(embedded, read_image_header(embedded))
+  let header = read_image_header(memory_bytes(input, load, base, 64UL))
+  guard header.program_offset <= MaxU64 - base else {
+    raise InvalidCore("invalid mapped image program headers")
+  }
+  let table = memory_bytes(
+    input,
+    load,
+    base + header.program_offset,
+    header.program_count.to_uint64() * 56UL,
+  )
+  let segments = decode_segments(table, header.program_count)
   let link_base = image_header_address(segments)
   let mut build_id = None
   for segment in segments {
@@ -80,7 +89,9 @@ fn read_mapped_image(
       segment.file_size <= mapping.range.end - base - shift else {
       continue
     }
-    let notes = read_notes(region(embedded, shift, segment.file_size)) catch {
+    let notes = read_notes(
+      memory_bytes(input, load, base + shift, segment.file_size),
+    ) catch {
       _ => continue
     }
     if find_build_id(notes) is Some(id) {
@@ -138,16 +149,16 @@ fn new_group(mapping : Mapping, image : MappedImage?) -> ModuleGroup {
 }
 
 ///|
-fn read_modules(
-  data : BytesView,
+async fn read_modules(
+  input : CoreInput,
   segments : Array[Segment],
   note : BytesView,
-) -> Array[@model.Module] raise LinuxError {
+) -> Array[@model.Module] {
   let active : Map[BytesView, ModuleGroup] = Map([])
   let modules = []
   for mapping in read_mappings(note) {
     if mapping.offset == 0 {
-      let image = Some(read_mapped_image(data, segments, mapping)) catch {
+      let image = Some(read_mapped_image(input, segments, mapping)) catch {
         _ => None
       }
       let group = new_group(mapping, image)

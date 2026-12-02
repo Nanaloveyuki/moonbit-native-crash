@@ -3,13 +3,16 @@ package "Nanaloveyuki/moonbit-native-crash/internal/linux"
 
 import {
   "Nanaloveyuki/moonbit-native-crash/internal/model",
+  "moonbitlang/async/fs",
   "moonbitlang/core/debug",
 }
 
 // Values
 pub fn image_identity(Bytes) -> String raise LinuxError
 
-pub fn read_dump(Bytes) -> @model.Dump raise LinuxError
+pub async fn read_dump(Bytes) -> @model.Dump
+
+pub async fn read_dump_file(@fs.File) -> @model.Dump
 
 pub fn symbol_identity(Bytes) -> String raise LinuxError
 

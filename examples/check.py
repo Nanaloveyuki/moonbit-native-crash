@@ -18,6 +18,7 @@ def diagnostics(*args, check=True):
         capture_output=True,
         text=True,
         encoding="utf-8",
+        timeout=120,
     )
     if check and result.returncode != 0:
         raise RuntimeError(f"{args[0]} failed with status {result.returncode}: {result.stderr}")

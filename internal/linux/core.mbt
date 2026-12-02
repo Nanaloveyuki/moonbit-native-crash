@@ -46,19 +46,22 @@ fn includes(segment : Segment, address : UInt64) -> Bool {
 }
 
 ///|
-fn memory_bytes(
-  data : BytesView,
+async fn memory_bytes(
+  input : CoreInput,
   segment : Segment,
   address : UInt64,
-) -> BytesView raise LinuxError {
+  size : UInt64,
+) -> BytesView {
   guard includes(segment, address) else {
     raise InvalidCore("unmapped address")
   }
   let shift = address - segment.address
-  guard shift < segment.file_size && segment.offset <= MaxU64 - shift else {
+  guard shift <= segment.file_size &&
+    size <= segment.file_size - shift &&
+    segment.offset <= MaxU64 - shift else {
     raise InvalidCore("memory page was omitted from core")
   }
-  region(data, segment.offset + shift, segment.file_size - shift)
+  input.read(segment.offset + shift, size)
 }
 
 ///|
@@ -78,8 +81,8 @@ fn memory_segment(segments : Array[Segment], address : UInt64) -> Segment? {
 }
 
 ///|
-fn stack_frames(
-  data : BytesView,
+async fn stack_frames(
+  input : CoreInput,
   segments : Array[Segment],
   registers : Registers,
 ) -> Array[@model.Frame] {
@@ -94,8 +97,7 @@ fn stack_frames(
   for fp = registers.rbp; fp >= registers.rsp &&
      (fp & 7) == 0 &&
      frames.length() < 64; {
-    let bytes = memory_bytes(data, stack, fp) catch { _ => break }
-    guard bytes.length() >= 16 else { break }
+    let bytes = memory_bytes(input, stack, fp, 16UL) catch { _ => break }
     let next = bytes.unsafe_read_uint64_le(0)
     let address = bytes.unsafe_read_uint64_le(8)
     guard address > 0 &&
@@ -111,15 +113,18 @@ fn stack_frames(
 }
 
 ///|
-pub fn read_dump(input : Bytes) -> @model.Dump raise LinuxError {
-  let data = input[:]
-  let header = read_header(data)
+async fn read_core(input : CoreInput) -> @model.Dump {
+  let header = read_header(input.read(0UL, 64UL))
   guard header.kind == 4 else { raise InvalidCore("expected an ELF core") }
+  let records = input.read(
+    header.program_offset,
+    header.program_count.to_uint64() * 56UL,
+  )
   let segments = []
   let mut registers = None
   let mut signal = None
   let mut files = None
-  for segment in read_segments(data, header) {
+  for segment in decode_segments(records, header.program_count) {
     if segment.kind == 1 && segment.memory_size > 0 {
       guard segment.file_size <= segment.memory_size &&
         segment.memory_size <= MaxU64 - segment.address else {
@@ -127,7 +132,7 @@ pub fn read_dump(input : Bytes) -> @model.Dump raise LinuxError {
       }
       segments.push(segment)
     } else if segment.kind == 4 {
-      for note in read_notes(region(data, segment.offset, segment.file_size)) {
+      for note in read_notes(input.read(segment.offset, segment.file_size)) {
         if note.name.equal_to_bytes(b"CORE\x00") {
           match note.kind {
             1 if registers is None =>
@@ -152,7 +157,7 @@ pub fn read_dump(input : Bytes) -> @model.Dump raise LinuxError {
     }
   }
   let modules = match files {
-    Some(note) => read_modules(data, segments, note)
+    Some(note) => read_modules(input, segments, note)
     None => []
   }
   let exception = signal_name(signal.unwrap_or(registers.signal.to_uint()))
@@ -160,6 +165,6 @@ pub fn read_dump(input : Bytes) -> @model.Dump raise LinuxError {
     thread_id: registers.tid,
     exception,
     modules,
-    frames: stack_frames(data, segments, registers),
+    frames: stack_frames(input, segments, registers),
   }
 }

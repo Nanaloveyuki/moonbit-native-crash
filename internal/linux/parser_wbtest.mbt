@@ -145,7 +145,7 @@ fn core_fixture(second_header : Bytes) -> Bytes {
 }
 
 ///|
-test "core takes the faulting thread and keeps separate loads of the same path" {
+async test "core takes the faulting thread and keeps separate loads of the same path" {
   let dump = read_dump(core_fixture(test_image(b"\x02")))
   assert_eq(dump.thread_id, 3UL)
   assert_eq(dump.exception, "SIGSEGV")
@@ -157,7 +157,7 @@ test "core takes the faulting thread and keeps separate loads of the same path" 
 }
 
 ///|
-test "core does not borrow an identity from a same-path load when the header is missing" {
+async test "core does not borrow an identity from a same-path load when the header is missing" {
   let dump = read_dump(core_fixture(b""))
   assert_eq(dump.modules[0].build_id, Some("01"))
   assert_eq(dump.modules[1].build_id, None)

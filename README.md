@@ -48,6 +48,8 @@ The `moonbit-native-crash/report/v1` report gives the faulting thread and except
 
 Windows uses unwind metadata from matching PE images and can fall back to frame pointers. Linux walks the saved x64 frame-pointer chain. Builds that omit frame pointers can have shorter Linux stacks. Linux source lookup reads uncompressed DWARF 2–5 line tables.
 
+When reading an ELF core from a file, the analyzer seeks directly to the program headers, notes, mapped image headers and stack records it needs. This keeps memory use tied to the diagnostic data even for multi-gigabyte cores.
+
 | Frame status | Meaning |
 | --- | --- |
 | `resolved` | At least a function or a source file and line was found. |

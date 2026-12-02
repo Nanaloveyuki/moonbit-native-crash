@@ -217,6 +217,16 @@ pub async fn analyze(dump_bytes : Bytes, bundle? : Bundle) -> Report {
       }
     }
   }
+  build_report(dump, platform, cache, bundle)
+}
+
+///|
+async fn build_report(
+  dump : @model.Dump,
+  platform : Platform,
+  cache : LoadedArtifacts,
+  bundle : Bundle?,
+) -> Report {
   let frames = []
   for frame in dump.frames {
     frames.push(analyze_frame(bundle, cache, platform, dump.modules, frame))
@@ -250,5 +260,18 @@ pub async fn analyze(dump_bytes : Bytes, bundle? : Bundle) -> Report {
 
 ///|
 pub async fn analyze_file(dump_path : String, bundle? : Bundle) -> Report {
-  analyze(read_bytes(dump_path), bundle?)
+  let file = @fs.open(dump_path, mode=ReadOnly)
+  defer file.close()
+  let size = file.size()
+  guard size >= 4L else {
+    raise UnsupportedFormat("expected ELF core or Windows Minidump")
+  }
+  let magic = file.read_exactly_at(4, position=0L)
+  match dump_platform(magic) {
+    Linux => {
+      let dump = @linux.read_dump_file(file)
+      build_report(dump, Linux, { images: Map([]), symbols: Map([]), }, bundle)
+    }
+    Windows => analyze(read_sized_file(file, size), bundle?)
+  }
 }
