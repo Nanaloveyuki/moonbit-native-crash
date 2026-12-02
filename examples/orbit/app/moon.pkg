@@ -1,0 +1,11 @@
+import {
+  "Nanaloveyuki/native-crash-fixture/trigger",
+  "Nanaloveyuki/orbit/orbit-core" @orbit,
+  "Nanaloveyuki/orbit/orbit-runtime" @runtime,
+  "Nanaloveyuki/orbit/orbit-runtime-moonview" @moonview,
+  "moonbitlang/async",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

@@ -1,0 +1,53 @@
+name: Set up MoonBit
+description: Install and verify the MoonBit toolchain used by the native diagnostics examples
+
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      env:
+        COMPILER_VERSION: 1.0.0-rc1+3c0520448
+      run: |
+        curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh |
+          bash -s -- "$COMPILER_VERSION"
+        echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        MOONBIT_INSTALL_VERSION: 1.0.0-rc1+3c0520448
+      run: |
+        Invoke-RestMethod https://cli.moonbitlang.com/install/powershell.ps1 | Invoke-Expression
+        "$HOME/.moon/bin" >> $env:GITHUB_PATH
+    - name: Configure MSVC for x64
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+        $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        $previousPath = $env:Path -split ';'
+        & "$vs/Common7/Tools/Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+        Get-Command cl.exe -ErrorAction Stop | Out-Null
+        $variables = @(
+          'INCLUDE', 'LIB', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir',
+          'WindowsSdkDir', 'WindowsSDKVersion', 'UniversalCRTSdkDir', 'UCRTVersion',
+          'VSINSTALLDIR', 'VisualStudioVersion', 'VSCMD_ARG_TGT_ARCH', 'VSCMD_ARG_HOST_ARCH'
+        )
+        foreach ($name in $variables) {
+          $value = [Environment]::GetEnvironmentVariable($name)
+          if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+        }
+        $paths = @($env:Path -split ';' | Where-Object { $_ -and $_ -notin $previousPath })
+        [Array]::Reverse($paths)
+        $paths >> $env:GITHUB_PATH
+    - name: Verify the toolchain
+      shell: pwsh
+      run: |
+        $versions = moon version --all
+        $versions | Write-Output
+        if (-not ($versions | Select-String -SimpleMatch "moon 0.1.20261126 (")) {
+          throw "MoonBit CLI 0.1.20261126 is required"
+        }
+        if (-not ($versions | Select-String -SimpleMatch "moonc v1.0.0-rc1+3c0520448 (")) {
+          throw "MoonBit compiler 1.0.0-rc1+3c0520448 is required"
+        }

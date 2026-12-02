@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-crash/internal/linux"
+
+import {
+  "Nanaloveyuki/moonbit-native-crash/internal/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn image_identity(Bytes) -> String raise LinuxError
+
+pub fn read_dump(Bytes) -> @model.Dump raise LinuxError
+
+pub fn symbol_identity(Bytes) -> String raise LinuxError
+
+pub fn symbolize(Bytes, Bytes, UInt64) -> @model.Location raise LinuxError
+
+// Errors
+#derive(@debug.Debug)
+pub suberror LinuxError {
+  InvalidElf(String)
+  InvalidCore(String)
+  UnsupportedDwarf(String)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,125 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-crash"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub async fn analyze(Bytes, bundle? : Bundle) -> Report
+
+pub async fn analyze_file(String, bundle? : Bundle) -> Report
+
+pub async fn pack(String, ArrayView[SymbolPair]) -> Bundle
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror CrashError {
+  InvalidManifest(String)
+  UnsupportedFormat(String)
+  IdentityMismatch(String)
+  IntegrityMismatch(String)
+  MissingArtifact(String)
+  InvalidArtifact(String)
+  InvalidInput(String)
+}
+pub impl Show for CrashError
+
+// Types and methods
+#derive(@debug.Debug)
+pub struct AddressRange {
+  start : UInt64
+  end : UInt64
+}
+pub impl @json.ToJson for AddressRange
+
+pub struct Bundle {
+  manifest : Manifest
+  // private fields
+}
+pub async fn Bundle::open(String) -> Self
+pub async fn Bundle::verify(Self) -> Unit
+
+#derive(@debug.Debug)
+pub struct FrameReport {
+  address : UInt64
+  lookup_address : UInt64
+  kind : String
+  module_path : String?
+  module_offset : UInt64?
+  build_id : String?
+  status : FrameStatus
+  function : String?
+  file : String?
+  line : Int32?
+  detail : String?
+}
+pub impl @json.ToJson for FrameReport
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FrameStatus {
+  Resolved
+  Unresolved
+  NoModule
+  MissingSymbols
+  IdentityUnavailable
+  IdentityMismatch
+  IntegrityMismatch
+}
+pub fn FrameStatus::name(Self) -> String
+
+#derive(@debug.Debug)
+pub struct LoadedModule {
+  path : String
+  base : UInt64
+  build_id : String?
+  ranges : ReadOnlyArray[AddressRange]
+}
+pub impl @json.ToJson for LoadedModule
+
+#derive(@debug.Debug, @json.ToJson)
+pub struct Manifest {
+  schema : String
+  entries : ReadOnlyArray[ManifestEntry]
+}
+
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
+pub struct ManifestEntry {
+  platform : String
+  architecture : String
+  build_id : String
+  module_name : String
+  image : String
+  image_sha256 : String
+  symbols : String
+  symbols_sha256 : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Platform {
+  Linux
+  Windows
+}
+pub fn Platform::name(Self) -> String
+
+#derive(@debug.Debug)
+pub struct Report {
+  platform : Platform
+  architecture : String
+  thread_id : UInt64
+  exception : String
+  modules : ReadOnlyArray[LoadedModule]
+  frames : ReadOnlyArray[FrameReport]
+}
+pub impl @json.ToJson for Report
+
+#derive(@debug.Debug)
+pub(all) struct SymbolPair {
+  image : String
+  symbols : String
+}
+
+// Type aliases
+
+// Traits

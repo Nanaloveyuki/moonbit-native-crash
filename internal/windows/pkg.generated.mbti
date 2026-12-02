@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-crash/internal/windows"
+
+import {
+  "Nanaloveyuki/moonbit-native-crash/internal/model",
+}
+
+// Values
+pub fn image_identity(Bytes) -> String raise
+
+pub fn read_dump(Bytes, unwind_images? : Array[Bytes]) -> @model.Dump raise
+
+pub fn symbol_identity(Bytes) -> String raise
+
+pub fn symbolize(Bytes, Bytes, UInt64) -> @model.Location raise
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,5 @@
+import {
+  "Nanaloveyuki/moonbit-native-crash/internal/model",
+  "LC6543/moonpdb" @pdb,
+  "aicongli-829/moondump" @dump,
+}

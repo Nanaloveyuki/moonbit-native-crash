@@ -1,0 +1,11 @@
+import {
+  "Nanaloveyuki/moonbit-native-crash/internal/linux",
+  "Nanaloveyuki/moonbit-native-crash/internal/model",
+  "Nanaloveyuki/moonbit-native-crash/internal/windows",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/io",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/crypto",
+}

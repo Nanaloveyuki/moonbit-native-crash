@@ -1,0 +1,8 @@
+import {
+  "Nanaloveyuki/moonbit-native-crash" @crash,
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

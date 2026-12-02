@@ -1,0 +1,8 @@
+import {
+  "Nanaloveyuki/moonbit-native-crash/internal/model",
+  "moonbitlang/core/encoding/utf8",
+  "wuhaiting321/dwarfscope/src/binary_reader" @reader,
+  "wuhaiting321/dwarfscope/src/dwarf_die" @die,
+  "wuhaiting321/dwarfscope/src/dwarf_line" @dwarf,
+  "wuhaiting321/dwarfscope/src/elf",
+}
