@@ -129,6 +129,31 @@ async fn resolve_frame(
 }
 
 ///|
+priv enum ModuleMatch {
+  OutsideModules
+  UniqueModule(@model.Module)
+  OverlappingModules
+}
+
+///|
+fn find_frame_module(
+  modules : ArrayView[@model.Module],
+  address : UInt64,
+) -> ModuleMatch {
+  let mut candidate = OutsideModules
+  for loaded in modules {
+    if address >= loaded.base &&
+      loaded.ranges.any(range => range.start <= address && address < range.end) {
+      if candidate is UniqueModule(_) {
+        return OverlappingModules
+      }
+      candidate = UniqueModule(loaded)
+    }
+  }
+  candidate
+}
+
+///|
 async fn analyze_frame(
   bundle : Bundle?,
   cache : LoadedArtifacts,
@@ -136,17 +161,14 @@ async fn analyze_frame(
   modules : ArrayView[@model.Module],
   frame : @model.Frame,
 ) -> FrameReport {
-  let loaded = modules
-    .iter()
-    .find_first(loaded => {
-      frame.lookup_address >= loaded.base &&
-      loaded.ranges.any(range => {
-        range.start <= frame.lookup_address && frame.lookup_address < range.end
-      })
-    })
+  let selection = find_frame_module(modules, frame.lookup_address)
+  let loaded = match selection {
+    UniqueModule(module_entry) => Some(module_entry)
+    _ => None
+  }
   let offset = loaded.map(loaded => frame.lookup_address - loaded.base)
-  let result = match (loaded, offset) {
-    (Some(loaded), Some(offset)) =>
+  let result = match (selection, offset) {
+    (UniqueModule(loaded), Some(offset)) =>
       match (loaded.build_id, bundle) {
         (Some(id), Some(bundle)) =>
           match bundle.find_entry(platform, loaded.path, id) {
@@ -164,6 +186,11 @@ async fn analyze_frame(
             detail: "no symbol bundle was provided",
           })
       }
+    (OverlappingModules, _) =>
+      Err({
+        status: Unresolved,
+        detail: "instruction matches more than one recorded module",
+      })
     _ =>
       Err({
         status: NoModule,

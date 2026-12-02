@@ -58,7 +58,7 @@ When reading an ELF core from a file, the analyzer seeks directly to the program
 | `integrity_mismatch` | The identity matches and the SHA-256 differs. |
 | `identity_unavailable` | The dump has no usable build identity for the module. |
 | `no_module` | The instruction is outside the recorded module ranges. |
-| `unresolved` | The matching symbols give no location, or a required artifact cannot be read or parsed. |
+| `unresolved` | The instruction matches multiple modules, the matching symbols give no location, or a required artifact cannot be read or parsed. |
 
 `pack` and `verify` return a nonzero exit status on errors. `analyze` returns a report for readable dumps even when individual frames are unresolved. A dump error or invalid manifest makes the command fail.
 
