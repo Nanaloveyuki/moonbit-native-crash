@@ -174,7 +174,7 @@ def main():
     parser.add_argument("fixtures", nargs="*", type=Path)
     parser.add_argument("--linux-bundle", type=Path, help="also analyze Linux fixtures with this prebuilt bundle")
     parser.add_argument("--windows-bundle", type=Path, help="also analyze Windows fixtures with this prebuilt bundle")
-    parser.add_argument("--verify-distribution", action="store_true", help="verify the public CI bundle files and licenses")
+    parser.add_argument("--verify-distribution", action="store_true", help="verify bundle contents and staged license files")
     parser.add_argument("--require-alternate", action="append", default=[], type=Path, metavar="FIXTURE", help="require alternate symbols for this fixture")
     args = parser.parse_args()
     released = {

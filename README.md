@@ -66,9 +66,7 @@ When reading an ELF core from a file, the analyzer seeks directly to the program
 
 ## Reproduce a capture
 
-The standalone sample deliberately traps when the capture script enables it. The Orbit sample uses the same trigger inside an Orbit desktop launch. The examples require MoonBit Native and Python 3. Linux capture additionally uses GCC, GDB and GNU binutils. Orbit needs a graphical session and the dependencies of its WebView backend. CI captures and analyzes each real dump on the same temporary runner. Both platforms verify both uploaded symbol bundles. [Standalone sample](examples/standalone) · [Orbit sample](examples/orbit) · [CI workflow](.github/workflows/native-crash.yml)
-
-The CI artifacts contain the sample images, symbols, manifest, the project `LICENSE`, and third-party license texts and notices. The Linux bundle includes `licenses/moonbitlang/async/0.22.9/LICENSE` from the Orbit sample's dependency and the license for libbacktrace linked into the images by the MoonBit toolchain. [Mooncakes async 0.22.9](https://mooncakes.io/docs/moonbitlang/async@0.22.9) · [libbacktrace license](https://github.com/ianlancetaylor/libbacktrace/blob/0b9b49cf4a2c9229fc052d6716e1528b2f23e91a/LICENSE)
+The standalone sample deliberately traps when the capture script enables it. The Orbit sample uses the same trigger inside an Orbit desktop launch. The examples require MoonBit Native and Python 3. Linux capture additionally uses GCC, GDB and GNU binutils. Orbit needs a graphical session and the dependencies of its WebView backend. Each CI runner captures and analyzes its own dumps and verifies the matching symbol bundle. Sample images, symbols and captures stay in the runner's temporary directory. The workflow publishes the test results in its logs. [Standalone sample](examples/standalone) · [Orbit sample](examples/orbit) · [CI workflow](.github/workflows/native-crash.yml)
 
 ```sh
 python3 examples/capture.py artifacts/linux --alternate
