@@ -25,7 +25,9 @@ moon run cmd --target native -- verify symbols-windows
 moon run cmd --target native -- analyze symbols-windows crash.dmp
 ```
 
-Store the whole directory as a release or CI artifact. When the symbol bundle is unavailable, `moon run cmd --target native -- analyze crash.core` still reports the faulting thread, exception, loaded modules and addresses. Both formats are detected from the file contents.
+Include the license texts and applicable attribution notices for the code in your images before distributing a symbol bundle. Store the whole directory as a release or CI artifact.
+
+When the symbol bundle is unavailable, `moon run cmd --target native -- analyze crash.core` still reports the faulting thread, exception, loaded modules and addresses. Both formats are detected from the file contents.
 
 ## MoonBit API
 
@@ -65,6 +67,8 @@ When reading an ELF core from a file, the analyzer seeks directly to the program
 ## Reproduce a capture
 
 The standalone sample deliberately traps when the capture script enables it. The Orbit sample uses the same trigger inside an Orbit desktop launch. The examples require MoonBit Native and Python 3. Linux capture additionally uses GCC, GDB and GNU binutils. Orbit needs a graphical session and the dependencies of its WebView backend. The CI workflow generates the same inputs, archives the symbols, and analyzes dumps from both platforms. [Standalone sample](examples/standalone) · [Orbit sample](examples/orbit) · [CI workflow](.github/workflows/native-crash.yml)
+
+The CI fixture and symbol artifacts include the project `LICENSE` and a `licenses/` directory with third-party license texts and notices. The Linux artifacts include `licenses/moonbitlang/async/0.22.9/LICENSE` from the Orbit sample's dependency and the license for libbacktrace linked into the images by the MoonBit toolchain. [Mooncakes async 0.22.9](https://mooncakes.io/docs/moonbitlang/async@0.22.9) · [libbacktrace license](https://github.com/ianlancetaylor/libbacktrace/blob/0b9b49cf4a2c9229fc052d6716e1528b2f23e91a/LICENSE)
 
 ```sh
 python3 examples/capture.py artifacts/linux --alternate

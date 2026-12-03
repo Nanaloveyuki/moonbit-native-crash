@@ -44,12 +44,14 @@ jobs:
           moon run cmd --target native -- pack symbols-linux \
             fixtures-linux/standalone/app.exe fixtures-linux/standalone/app.debug \
             fixtures-linux/orbit/app.exe fixtures-linux/orbit/app.debug
+          python examples/licenses.py symbols-linux fixtures-linux --orbit
       - name: Capture the Windows standalone sample
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           python examples/capture.py fixtures-windows/standalone --alternate
           moon run cmd --target native -- pack symbols-windows fixtures-windows/standalone/app.exe fixtures-windows/standalone/app.pdb
+          python examples/licenses.py symbols-windows fixtures-windows
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: fixtures-${{ matrix.platform }}
@@ -95,6 +97,7 @@ jobs:
           python examples/check.py
           --linux-bundle fixtures/symbols-linux
           --windows-bundle fixtures/symbols-windows
+          --verify-distribution
           --require-alternate fixtures/fixtures-linux/standalone
           --require-alternate fixtures/fixtures-windows/standalone
           fixtures/fixtures-linux/standalone fixtures/fixtures-windows/standalone fixtures/fixtures-linux/orbit

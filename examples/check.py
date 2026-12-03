@@ -81,6 +81,18 @@ def check_locations(report, target):
         assert function_start <= fault["line"] <= function_end, fault
 
 
+def check_artifact_licenses(bundle, fixtures, *, orbit):
+    paths = {Path("LICENSE"), Path("licenses/moonbitlang/core/LICENSE")}
+    paths.update(path.relative_to(fixtures) for path in (fixtures / "licenses").rglob("*") if path.is_file())
+    if orbit:
+        assert any(
+            path.match("licenses/moonbitlang/async/*/LICENSE") for path in paths
+        ), "The Orbit fixture must include the upstream moonbitlang/async license"
+    for path in paths:
+        text = (fixtures / path).read_bytes()
+        assert text and (bundle / path).read_bytes() == text, path
+
+
 def check_fixture(directory, released_bundles, require_alternate):
     windows = (directory / "crash.dmp").is_file()
     target, dump_name, symbol_name = (
@@ -142,6 +154,7 @@ def main():
     parser.add_argument("fixtures", nargs="+", type=Path)
     parser.add_argument("--linux-bundle", type=Path, help="also analyze Linux fixtures with this prebuilt bundle")
     parser.add_argument("--windows-bundle", type=Path, help="also analyze Windows fixtures with this prebuilt bundle")
+    parser.add_argument("--verify-distribution", action="store_true", help="check license texts in the CI artifacts")
     parser.add_argument("--require-alternate", action="append", default=[], type=Path, metavar="FIXTURE", help="require alternate symbols for this fixture")
     args = parser.parse_args()
     released = {
@@ -153,6 +166,11 @@ def main():
     required = {fixture.resolve() for fixture in args.require_alternate}
     if not required.issubset(fixtures):
         parser.error("--require-alternate must name a positional fixture")
+    if args.verify_distribution:
+        if not released:
+            parser.error("--verify-distribution requires a symbol bundle")
+        for platform, bundle in released.items():
+            check_artifact_licenses(bundle, bundle.parent / f"fixtures-{platform}", orbit=platform == "linux")
     for fixture in fixtures:
         check_fixture(fixture, released, fixture in required)
 
