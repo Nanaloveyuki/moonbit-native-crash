@@ -1,6 +1,6 @@
 name = "Nanaloveyuki/moonbit-native-crash"
 
-version = "0.1.0"
+version = "0.1.1"
 
 description = "Build-matched symbol bundles and offline crash diagnosis for MoonBit Native."
 

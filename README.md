@@ -31,7 +31,7 @@ When the symbol bundle is unavailable, `moon run cmd --target native -- analyze 
 
 ## MoonBit API
 
-Add `"Nanaloveyuki/moonbit-native-crash@0.1.0"` to the imports in your `moon.mod` and `"Nanaloveyuki/moonbit-native-crash" @crash` to the imports in `moon.pkg`. To use a local checkout, list your application and the checkout as members of the same `moon.work`. The API runs on the Native target. `analyze` accepts dump bytes when the caller already holds a capture in memory.
+Add `"Nanaloveyuki/moonbit-native-crash@0.1.1"` to the imports in your `moon.mod` and `"Nanaloveyuki/moonbit-native-crash" @crash` to the imports in `moon.pkg`. To use a local checkout, list your application and the checkout as members of the same `moon.work`. The API runs on the Native target. `analyze` accepts dump bytes when the caller already holds a capture in memory.
 
 ```moonbit
 async fn diagnose(bundle_dir : String, dump_file : String) -> @crash.Report {
