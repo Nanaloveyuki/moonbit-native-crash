@@ -81,16 +81,36 @@ def check_locations(report, target):
         assert function_start <= fault["line"] <= function_end, fault
 
 
-def check_artifact_licenses(bundle, fixtures, *, orbit):
-    paths = {Path("LICENSE"), Path("licenses/moonbitlang/core/LICENSE")}
-    paths.update(path.relative_to(fixtures) for path in (fixtures / "licenses").rglob("*") if path.is_file())
+def check_distribution(bundle, *, orbit):
+    diagnostics("verify", bundle)
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    images_and_symbols = {
+        Path(entry[key]) for entry in manifest["entries"] for key in ("image", "symbols")
+    }
+    files = {path.relative_to(bundle) for path in bundle.rglob("*") if path.is_file()}
+    licenses = {
+        path
+        for path in files
+        if path.parts[0] == "licenses" and path.name in {"LICENSE", "NOTICE", "CREDITS.md"}
+    }
+    required = {
+        Path("licenses/moonbitlang/core/LICENSE"),
+        Path("licenses/moonbitlang/core/NOTICE"),
+        Path("licenses/moonbit-toolchain/CREDITS.md"),
+    }
     if orbit:
+        required.add(Path("licenses/libbacktrace/LICENSE"))
         assert any(
-            path.match("licenses/moonbitlang/async/*/LICENSE") for path in paths
-        ), "The Orbit fixture must include the upstream moonbitlang/async license"
-    for path in paths:
-        text = (fixtures / path).read_bytes()
-        assert text and (bundle / path).read_bytes() == text, path
+            path.match("licenses/moonbitlang/async/*/LICENSE") for path in licenses
+        ), "The Orbit bundle must include the upstream moonbitlang/async license"
+    assert required <= licenses, f"Missing license texts: {required - licenses}"
+    unexpected = files - images_and_symbols - licenses - {Path("LICENSE"), Path("manifest.json")}
+    assert not unexpected, f"Unexpected files in symbol bundle: {unexpected}"
+    assert (bundle / "LICENSE").read_text(encoding="utf-8") == (ROOT / "LICENSE").read_text(
+        encoding="utf-8"
+    )
+    for path in licenses:
+        assert (bundle / path).read_text(encoding="utf-8").strip(), path
 
 
 def check_fixture(directory, released_bundles, require_alternate):
@@ -151,10 +171,10 @@ def check_fixture(directory, released_bundles, require_alternate):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("fixtures", nargs="+", type=Path)
+    parser.add_argument("fixtures", nargs="*", type=Path)
     parser.add_argument("--linux-bundle", type=Path, help="also analyze Linux fixtures with this prebuilt bundle")
     parser.add_argument("--windows-bundle", type=Path, help="also analyze Windows fixtures with this prebuilt bundle")
-    parser.add_argument("--verify-distribution", action="store_true", help="check license texts in the CI artifacts")
+    parser.add_argument("--verify-distribution", action="store_true", help="verify the public CI bundle files and licenses")
     parser.add_argument("--require-alternate", action="append", default=[], type=Path, metavar="FIXTURE", help="require alternate symbols for this fixture")
     args = parser.parse_args()
     released = {
@@ -166,11 +186,13 @@ def main():
     required = {fixture.resolve() for fixture in args.require_alternate}
     if not required.issubset(fixtures):
         parser.error("--require-alternate must name a positional fixture")
+    if not fixtures and not args.verify_distribution:
+        parser.error("provide fixtures or pass --verify-distribution")
     if args.verify_distribution:
         if not released:
             parser.error("--verify-distribution requires a symbol bundle")
         for platform, bundle in released.items():
-            check_artifact_licenses(bundle, bundle.parent / f"fixtures-{platform}", orbit=platform == "linux")
+            check_distribution(bundle, orbit=platform == "linux")
     for fixture in fixtures:
         check_fixture(fixture, released, fixture in required)
 

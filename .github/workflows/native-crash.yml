@@ -14,7 +14,7 @@ env:
 
 jobs:
   capture:
-    name: Capture ${{ matrix.platform }}
+    name: Capture and analyze ${{ matrix.platform }} locally
     env:
       MOONBIT_NEW_NATIVE: ${{ matrix.platform == 'windows' && '0' || '1' }}
     strategy:
@@ -34,38 +34,48 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Capture the Linux standalone and Orbit samples
+      - run: moon check --target native --deny-warn
+      - run: moon test --target native --deny-warn
+      - name: Capture and analyze the Linux standalone and Orbit samples
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential binutils gdb pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth
-          python examples/capture.py fixtures-linux/standalone --alternate
-          xvfb-run -a python examples/capture.py fixtures-linux/orbit --orbit
+          fixtures="$RUNNER_TEMP/native-crash-fixtures"
+          python examples/capture.py "$fixtures/standalone" --alternate
+          xvfb-run -a python examples/capture.py "$fixtures/orbit" --orbit
           moon run cmd --target native -- pack symbols-linux \
-            fixtures-linux/standalone/app.exe fixtures-linux/standalone/app.debug \
-            fixtures-linux/orbit/app.exe fixtures-linux/orbit/app.debug
-          python examples/licenses.py symbols-linux fixtures-linux --orbit
-      - name: Capture the Windows standalone sample
+            "$fixtures/standalone/app.exe" "$fixtures/standalone/app.debug" \
+            "$fixtures/orbit/app.exe" "$fixtures/orbit/app.debug"
+          python examples/licenses.py symbols-linux --orbit
+          python examples/check.py --linux-bundle symbols-linux --verify-distribution \
+            --require-alternate "$fixtures/standalone" "$fixtures/standalone" "$fixtures/orbit"
+      - name: Capture and analyze the Windows standalone sample
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          python examples/capture.py fixtures-windows/standalone --alternate
-          moon run cmd --target native -- pack symbols-windows fixtures-windows/standalone/app.exe fixtures-windows/standalone/app.pdb
-          python examples/licenses.py symbols-windows fixtures-windows
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: fixtures-${{ matrix.platform }}
-          path: fixtures-${{ matrix.platform }}
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+          $PSNativeCommandUseErrorActionPreference = $true
+          $fixtures = Join-Path $env:RUNNER_TEMP native-crash-fixtures
+          python examples/capture.py "$fixtures/standalone" --alternate
+          moon run cmd --target native -- pack symbols-windows "$fixtures/standalone/app.exe" "$fixtures/standalone/app.pdb"
+          python examples/licenses.py symbols-windows
+          python examples/check.py --windows-bundle symbols-windows --verify-distribution --require-alternate "$fixtures/standalone" "$fixtures/standalone"
+      - name: Upload only the symbol bundle files
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: symbols-${{ matrix.platform }}
-          path: symbols-${{ matrix.platform }}
+          path: |
+            symbols-${{ matrix.platform }}/manifest.json
+            symbols-${{ matrix.platform }}/*.image
+            symbols-${{ matrix.platform }}/*.symbols
+            symbols-${{ matrix.platform }}/LICENSE
+            symbols-${{ matrix.platform }}/licenses/**/LICENSE
+            symbols-${{ matrix.platform }}/licenses/**/NOTICE
+            symbols-${{ matrix.platform }}/licenses/**/CREDITS.md
           if-no-files-found: error
 
-  analyze:
-    name: Analyze both formats on ${{ matrix.os }}
+  verify-bundles:
+    name: Verify both symbol formats on ${{ matrix.os }}
     needs: capture
     env:
       MOONBIT_NEW_NATIVE: ${{ matrix.os == 'windows-2025' && '0' || '1' }}
@@ -84,20 +94,11 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: '{fixtures,symbols}-*'
-          path: fixtures
-      - run: moon check --target native --deny-warn
-      - run: moon test --target native --deny-warn
-      - name: Verify uploaded symbol bundles
-        run: |
-          moon run cmd --target native -- verify fixtures/symbols-linux
-          moon run cmd --target native -- verify fixtures/symbols-windows
-      - name: Analyze uploaded bundles and reject altered artifacts
+          pattern: 'symbols-*'
+          path: bundles
+      - name: Verify uploaded images, symbols and license files
         run: >-
           python examples/check.py
-          --linux-bundle fixtures/symbols-linux
-          --windows-bundle fixtures/symbols-windows
+          --linux-bundle bundles/symbols-linux
+          --windows-bundle bundles/symbols-windows
           --verify-distribution
-          --require-alternate fixtures/fixtures-linux/standalone
-          --require-alternate fixtures/fixtures-windows/standalone
-          fixtures/fixtures-linux/standalone fixtures/fixtures-windows/standalone fixtures/fixtures-linux/orbit

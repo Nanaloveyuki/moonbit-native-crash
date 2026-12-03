@@ -1,4 +1,4 @@
-"""Include license files with the CI sample images and symbol bundles."""
+"""Include license files with the CI symbol bundles."""
 
 import argparse
 import json
@@ -51,8 +51,7 @@ def copy_file(source, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("symbols", type=Path, help="symbol artifact directory")
-    parser.add_argument("fixtures", type=Path, help="fixture artifact directory")
-    parser.add_argument("--orbit", action="store_true", help="the artifacts include the Orbit sample")
+    parser.add_argument("--orbit", action="store_true", help="the bundle includes the Orbit sample")
     args = parser.parse_args()
 
     moon_home = Path(os.environ.get("MOON_HOME", Path.home() / ".moon"))
@@ -73,9 +72,6 @@ def main():
             copy_file(source / "LICENSE", destination / "LICENSE")
             if (source / "NOTICE").exists():
                 copy_file(source / "NOTICE", destination / "NOTICE")
-
-    copy_file(args.symbols / "LICENSE", args.fixtures / "LICENSE")
-    shutil.copytree(licenses, args.fixtures / "licenses")
 
 
 if __name__ == "__main__":
